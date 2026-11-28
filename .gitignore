@@ -5,3 +5,4 @@ __pycache__/
 race.json
 pitzone.json
 *.log
+dist/

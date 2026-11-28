@@ -67,3 +67,5 @@ More details (in Russian): [docs/DETAILS.ru.md](docs/DETAILS.ru.md).
 ## ⚠️ Status
 
 Version 3 is under active development. The timer fix for online races (time in milliseconds) was verified by tests, not yet in a real online race. Issues and feedback are welcome.
+
+Or just run `BUILD.bat` � the results appear in `dist\`.

@@ -3,7 +3,9 @@ $workspace = Split-Path -Parent $MyInvocation.MyCommand.Path
 $temp = Join-Path $env:TEMP 'StintAPPv3-build'
 $runtimeZip = Join-Path $temp 'python-3.12.10-embed-amd64.zip'
 $stage = Join-Path $temp 'portable'
-$out = Join-Path $workspace 'StintAPPv3-Portable.zip'
+$dist = Join-Path $workspace 'dist'
+New-Item -ItemType Directory -Path $dist -Force | Out-Null
+$out = Join-Path $dist 'StintAPPv3-Portable.zip'
 
 if (-not (Test-Path -LiteralPath $runtimeZip)) {
     New-Item -ItemType Directory -Path $temp -Force | Out-Null
