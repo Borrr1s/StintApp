@@ -14,7 +14,7 @@ button,select,input,textarea{font:inherit;color:inherit;background:var(--pn);bor
 button{cursor:pointer}button:hover{border-color:var(--mu)}:focus-visible{outline:2px solid var(--pit);outline-offset:2px}
 .mu{color:var(--mu);font-size:14px}.bc .ctl{display:none!important}
 #set{padding:10px 20px;border-bottom:1px solid var(--ln)}.f{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:8px}
-.f label{display:grid;gap:3px;font-size:13px;color:var(--mu)}input[type=number]{width:84px}textarea{width:min(520px,100%)}
+.f label{display:grid;gap:3px;font-size:13px;color:var(--mu)}.f label[hidden]{display:none}input[type=number]{width:84px}textarea{width:min(520px,100%)}
 .settings-note{margin:8px 0 0;max-width:1100px}
 #g{display:grid;grid-auto-rows:minmax(92px,1fr);height:calc(100vh - 68px);overflow:auto}
 .r{display:flex;flex-direction:column;gap:6px;padding:6px 20px 8px;background:var(--pn);border-bottom:1px solid var(--bg)}
@@ -65,8 +65,8 @@ button{cursor:pointer}button:hover{border-color:var(--mu)}:focus-visible{outline
 <section id="set" class="ctl" hidden>
  <div class="f">
   <label>Режим правил<select id="mode"><option value="auto">Авто по Assetto Corsa</option><option value="timed">По времени</option><option value="laps">По кругам</option></select></label>
-  <label>Формат<select id="pr"><option value="45,3">45 мин · 3 стинта</option><option value="90,6">90 мин · 6 стинтов</option><option value="90,5">90 мин · 5 стинтов</option></select></label>
-  <label>Гонка, мин<input type="number" id="T" min="1"></label><label>Стинтов (в режиме времени)<input type="number" id="N" min="1"></label>
+  <label id="prLabel">Формат<select id="pr"><option value="45,3">45 мин · 3 стинта</option><option value="90,6">90 мин · 6 стинтов</option><option value="90,5">90 мин · 5 стинтов</option></select></label>
+  <label id="TLabel">Гонка, мин<input type="number" id="T" min="1"></label><label id="NLabel">Стинтов<input type="number" id="N" min="1"></label>
   <label id="stopsLabel">Обязательных пит-стопов (круги)<input type="number" id="stops" min="0"></label>
   <label>Стинт мин, мин<input type="number" id="Smin" min="0.1" step="any"></label><label>Стинт макс, мин<input type="number" id="Smax" min="0.1" step="any"></label>
   <label id="windowMinLabel">Окно пит-стопа от, мин<input type="number" id="windowMin" min="0.1" step="any"></label>
@@ -106,6 +106,7 @@ function updateWindowLabels(){
  const laps=$('#mode').value==='laps'||($('#mode').value==='auto'&&S?.sessionMode==='laps');
  $('#stopsLabel').hidden=!laps;
  $('#stops').disabled=!laps;
+ for(const id of ['pr','T','N']){$('#'+id+'Label').hidden=laps;$('#'+id).disabled=laps}
  $('#windowMinLabel').firstChild.textContent=laps?'Окно пит-стопа от, круг':'Окно пит-стопа от, мин';
  $('#windowMaxLabel').firstChild.textContent=laps?'Окно пит-стопа до, круг':'Окно пит-стопа до, мин';
  $('#windowMin').step=laps?'1':'any';$('#windowMax').step=laps?'1':'any';

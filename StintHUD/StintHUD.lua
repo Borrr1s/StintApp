@@ -5,6 +5,7 @@ local st = ac.storage{
   color = rgbm(0.18, 0.82, 0.42, 1),
   textColor = rgbm(1, 1, 1, 1),
   showTeam = true,
+  showRaceTime = true,
   showTimer = true,
   showBar = true,
   showLaps = true,
@@ -27,6 +28,17 @@ end
 local function formatTime(seconds)
   seconds = math.floor(math.abs(seconds or 0) + 0.5)
   return string.format('%d:%02d', math.floor(seconds / 60), seconds % 60)
+end
+
+local function raceTimeLeft()
+  if not S or S.mode == 'laps' then return nil end
+  local session = S.session or {}
+  local left = S.source == 'client' and tonumber(session.timeLeft) or nil
+  if not left then
+    local cfg = S.cfg or {}
+    left = (tonumber(cfg.T) or 0) * 60 - (tonumber(S.e) or 0)
+  end
+  return math.max(0, left)
 end
 
 local function poll()
@@ -159,6 +171,8 @@ local function drawSettings()
   if changed then st.team = value end
 
   if ui.checkbox('Команда и пилот', st.showTeam) then st.showTeam = not st.showTeam end
+  ui.sameLine()
+  if ui.checkbox('До финиша', st.showRaceTime) then st.showRaceTime = not st.showRaceTime end
   ui.sameLine()
   if ui.checkbox('Таймер', st.showTimer) then st.showTimer = not st.showTimer end
   if ui.checkbox('Полоса стинта', st.showBar) then st.showBar = not st.showBar end
@@ -295,6 +309,15 @@ function windowMain(dt)
     ui.textColored(string.format('#%s  %s', team.c, team.n), st.textColor)
     ui.sameLine()
     ui.textColored(team.pilot or '', rgbm(0.68, 0.75, 0.82, 1))
+  end
+
+  if st.showRaceTime then
+    local left = raceTimeLeft()
+    local started = S.run or (tonumber(S.e) or 0) > 0 or S.source == 'client'
+    ui.textColored('ДО ФИНИША  ', rgbm(0.56, 0.64, 0.7, 1))
+    ui.sameLine()
+    ui.textColored((left and left <= 0 and started) and 'ФИНИШ' or formatTime(left),
+      st.textColor)
   end
 
   do
