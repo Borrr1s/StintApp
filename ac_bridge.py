@@ -438,6 +438,9 @@ def update_session_clock(info):
 def alert(cls, h, s, sec, car):
     AL.append(dict(n=len(AL) + 1, ts=time.time(), cls=cls, h=h, s=s, sec=sec, car=car))
 
+PIT_GLITCH_SECONDS = 4.0
+
+
 def required_stops():
     return C['stops'] if rules_mode() == 'laps' else max(0, C['N'] - 1)
 
@@ -475,16 +478,32 @@ def pit_in(t, e):
                  and t['completedStops'] < required_stops())
     stint_time = max(0.0, e - t['ss'])
     t['tot'][t['d']] += stint_time
+    entry_penalty = 0
+    if not early and (stint_time < C['Smin'] * 60 or stint_time > C['Smax'] * 60):
+        entry_penalty = C['pen']
+    t['pitUndo'] = dict(ss=t['ss'], stint_time=stint_time, d=t['d'], penalty=entry_penalty,
+                        qualified=t['pitWindowQualified'], missed=t['stintWindowMissed'])
     t.update(pit=True, ps=e, pitWindowQualified=qualified,
              pitEntryProgress=progress, dd=C['pit'] - 15 + random.random() * 40)
-    if not early and (stint_time < C['Smin'] * 60 or stint_time > C['Smax'] * 60):
-        t['pen'] += C['pen']
+    if entry_penalty:
+        t['pen'] += entry_penalty
         alert('bad', f"#{t['c']} {t['n']}: ШТРАФ +{C['pen']} с",
               f"Стинт {fm(stint_time)} — допустимо {C['Smin']:g}–{C['Smax']:g} мин", 9, t['c'])
 
 def pit_out(t, e):
     if not t['pit']: return
     d = max(0.0, e - t['ps'])
+    undo = t.get('pitUndo')
+    if undo and d < PIT_GLITCH_SECONDS:
+        # Дребезг флага пит-лейна: отменяем визит, штрафы и сброс стинта не нужны.
+        t['tot'][undo['d']] -= undo['stint_time']
+        t['pen'] -= undo['penalty']
+        t.update(pit=False, ps=0, pitWindowQualified=undo['qualified'],
+                 pitEntryProgress=None, pitUndo=None)
+        if undo['penalty'] and AL and AL[-1].get('car') == t['c']:
+            AL.pop()
+        return
+    t['pitUndo'] = None
     x = d - C['pit']; h = f"#{t['c']} {t['n']}"
     t['pit_total'] = t.get('pit_total', 0) + max(0, d)
     if d < C['pit'] or x > C['tol']:

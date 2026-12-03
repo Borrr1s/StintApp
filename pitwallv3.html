@@ -73,7 +73,7 @@ button{cursor:pointer}button:hover{border-color:var(--mu)}:focus-visible{outline
   <label id="windowMaxLabel">Окно пит-стопа до, мин<input type="number" id="windowMax" min="0.1" step="any"></label>
   <label>Штраф, с<input type="number" id="pen" min="0"></label><label>Пит-лейн, с<input type="number" id="pit" min="1"></label><label>Допуск пит-лейн, с<input type="number" id="tol" min="0"></label>
  </div>
- <div class="f"><label>Команды: car_id (из AC) ; название ; пилоты через запятую<textarea id="tm" rows="5"></textarea></label><button id="ap">Применить (сбросит гонку)</button></div>
+ <div class="f"><label>Команды: car_id (из AC) ; название ; пилоты через запятую<textarea id="tm" rows="5"></textarea></label><button id="fill" type="button">Заполнить из сервера</button><button id="ap">Применить (сбросит гонку)</button></div>
  <p class="mu settings-note">В режиме времени число пит-стопов равно числу стинтов минус один; вручную оно задаётся только для гонки по кругам. Окно повторяется от начала каждого стинта. Ранний пит не штрафуется за окно и не засчитывается; после закрытия окна начисляется +30 с, если обязательные остановки ещё остались. Время стинта и время на пит-лейне проверяются отдельно.</p>
 </section>
 <main id="g"></main>
@@ -142,7 +142,7 @@ async function tick(){
    const rowClass=t.pit?'pit':t.cls==='late'?'late':'';
    const lapRuleText=`${lapText} · пит-стопы ${t.completedStops}/${t.requiredStops} · стинт ${t.stintLap??'—'} круг / ${f(t.stintTime)} (лимит ${c.Smin}–${c.Smax} мин) · окно ${t.window[0]}–${t.window[1]} ${t.windowUnit}`;
    return `<article class="lap-row ${rowClass}">
-    <div class="lap-team"><span class="lap-number">#${index+1}</span><div class="lap-names"><strong>${esc(carName)}</strong><small>${esc(t.pilot)}${t.pen?` · <span class="pen">штраф +${t.pen} с</span>`:''}</small></div></div>
+    <div class="lap-team"><span class="lap-number">#${esc(t.c)}</span><div class="lap-names"><strong>${esc(carName)}</strong><small>${esc(t.pilot)}${t.pen?` · <span class="pen">штраф +${t.pen} с</span>`:''}</small></div></div>
     <div class="lap-stat track"><span>На трассе</span><strong>${f(t.trackTime||0)}</strong></div>
     <div class="lap-stat pit-time"><span>В пит-лейне</span><strong>${f(t.pitTime||0)}</strong></div>
     <div class="lap-state"><b>${esc(t.st)}</b><small>${lapRuleText}</small></div>
@@ -153,7 +153,7 @@ async function tick(){
    const bl=/СЕЙЧАС|ПЕРЕСТОЙ/.test(t.st)?'bl':'',big=(t.big<0?'+':'')+f(t.big);
    const mk=t.mk?`<u style="left:${t.mk[0]*100}%"></u><u class="p" style="left:${t.mk[1]*100}%"></u>`:'';
    const info=t.pit?`выезд в ${f(t.out)}`:`пит-стопы ${t.completedStops}/${t.requiredStops} · окно ${t.window[0]}–${t.window[1]} ${t.windowUnit}`;
-   return `<div class="r ${esc(t.cls)}" data-c="${esc(t.c)}"><div class="l1"><span class="no">#${index+1}</span><span class="nm">${esc(carName)}</span>
+   return `<div class="r ${esc(t.cls)}" data-c="${esc(t.c)}"><div class="l1"><span class="no">#${esc(t.c)}</span><span class="nm">${esc(carName)}</span>
     <span class="pn">${esc(t.pilot)}${t.pit?' → <b>'+esc(t.next)+'</b>':''}</span><span class="mi">стинт ${t.i}/${t.N} · ${esc(info)}</span>
     ${t.pen?`<span class="pen">штраф +${t.pen} с</span>`:''}
     <span class="ctl"><button data-a="${t.pit?'pit_out':'pit_in'}">${t.pit?'PIT OUT':'PIT IN'}</button> <button data-a="drv">пилот ▸</button></span>
@@ -173,6 +173,7 @@ $('#mode').onchange=()=>{
  updateWindowLabels();
 };
 $('#pr').onchange=e=>[$('#T').value,$('#N').value]=e.target.value.split(',');
+$('#fill').onclick=()=>{if(!S||!S.teams.length){alert('Нет подключённых машин. Дождитесь данных AC.');return}$('#tm').value=[...S.teams].sort((a,b)=>a.c-b.c).map(t=>`${t.c} ; ${t.n} ; ${t.p.join(', ')}`).join('\n')};
 $('#ap').onclick=()=>{const cfg={teams:$('#tm').value};['T','N','Smin','Smax','pen','pit','tol'].forEach(k=>cfg[k]=+$('#'+k).value);
  cfg.mode=$('#mode').value;cfg.stops=+$('#stops').value;
  cfg.windowMin=+$('#windowMin').value;cfg.windowMax=+$('#windowMax').value;

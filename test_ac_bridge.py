@@ -159,6 +159,22 @@ class BridgeProtocolTests(unittest.TestCase):
         self.assertEqual(team['completedStops'], 0)
         self.assertEqual(team['pen'], 0)
 
+    def test_pit_flag_flapping_does_not_stack_penalties(self):
+        ac_bridge.C.update(mode='timed', N=3, Smin=25, Smax=30, windowMin=3,
+                           windowMax=999, pit=120, tol=10, pen=15)
+        ac_bridge.SESSION['mode'] = 'timed'
+        ac_bridge.register_car(dict(id=0, name='Driver One', model='car_model',
+                                    connected=True))
+        team = ac_bridge.T['0']
+        ss = team['ss']
+        for k in range(50):
+            ac_bridge.pit_in(team, 600 + k)
+            ac_bridge.pit_out(team, 600.5 + k)
+        self.assertEqual(team['pen'], 0)
+        self.assertEqual(team['ss'], ss)
+        self.assertEqual(team['tot'][0], 0)
+        self.assertFalse(team['pit'])
+
     def test_lap_window_miss_is_penalized_once_and_late_stop_counts(self):
         ac_bridge.C.update(mode='laps', stops=2, Smin=0.1, windowMin=3, windowMax=7,
                            pit=120, tol=10, pen=15, missedPen=30)
@@ -266,11 +282,14 @@ class BridgeProtocolTests(unittest.TestCase):
         inside = {}
         ac_bridge.apply_local_sample(sample, inside)
         self.assertTrue(ac_bridge.apply_local_session_state(True, False, 0))
-        sample.update(in_pit=True, packet_id=2)
-        ac_bridge.apply_local_sample(sample, inside)
-        self.assertTrue(ac_bridge.T['0']['pit'])
-        sample.update(in_pit=False, packet_id=3)
-        ac_bridge.apply_local_sample(sample, inside)
+        with patch.object(ac_bridge, 'el', side_effect=lambda: ac_bridge.R['base']):
+            ac_bridge.R['base'] = 100.0
+            sample.update(in_pit=True, packet_id=2)
+            ac_bridge.apply_local_sample(sample, inside)
+            self.assertTrue(ac_bridge.T['0']['pit'])
+            ac_bridge.R['base'] = 200.0
+            sample.update(in_pit=False, packet_id=3)
+            ac_bridge.apply_local_sample(sample, inside)
         self.assertFalse(ac_bridge.T['0']['pit'])
         self.assertEqual(ac_bridge.T['0']['i'], 1)
 
