@@ -57,11 +57,11 @@ end
 local function findTeam()
   if not S or not S.teams then return nil end
   local carID = st.team
-  if carID == '' and S.playerCarId ~= nil then carID = tostring(S.playerCarId) end
   if carID == '' then
     local car = ac.getCar(0)
     if car then carID = tostring(car.sessionID) end
   end
+  if carID == '' and S.playerCarId ~= nil then carID = tostring(S.playerCarId) end
   for _, team in ipairs(S.teams) do
     if tostring(team.c) == tostring(carID) then return team end
   end
@@ -130,7 +130,8 @@ local function syncSessionRoster(dt)
   local sectorCount = math.max(1, #sim.lapSplits)
   local cars = {}
   for _, car in ac.iterateCars() do
-    if car and car.index ~= nil and ac.getCarID(car.index) ~= nil then
+    if car and car.index ~= nil and car.isConnected ~= false
+        and ac.getCarID(car.index) ~= nil then
       local id = car.index
       local sector = car.currentSector or 0
       local lap = math.max(0, car.lapCount or 0)

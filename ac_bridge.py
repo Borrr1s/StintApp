@@ -345,6 +345,21 @@ def apply_local_session_state(started, paused, session_index=None):
         return True
 
 
+def claim_client(ip):
+    """Данные клиента принимаются только от одного ПК, иначе несколько HUD
+    перезаписывают друг друга (машины прыгают, пит-флаги дребезжат, штрафы множатся).
+    Приоритет у ПК с мостом (loopback); остальные подхватывают, если он молчит >5 с."""
+    loop = ip in ('127.0.0.1', '::1', 'localhost')
+    with L:
+        now = time.monotonic()
+        owner = R.get('clientOwner')
+        if (owner is None or owner == ip or now - R.get('clientOwnerAt', 0) > 5
+                or (loop and not R.get('clientOwnerLoop'))):
+            R.update(clientOwner=ip, clientOwnerAt=now, clientOwnerLoop=loop)
+            return True
+        return False
+
+
 def apply_local_roster(cars):
     """Apply the active-car roster and pit flags reported by CSP."""
     if not isinstance(cars, list) or len(cars) > ac_shared_memory.MAX_CARS:
@@ -717,6 +732,8 @@ class H(BaseHTTPRequestHandler):
                     raise ValueError('session index is outside the supported range')
             except (KeyError, ValueError) as ex:
                 return self._s({'error': str(ex)}, status=400)
+            if not claim_client(self.client_address[0]):
+                return self._s({'ok': True, 'ignored': True})
             if not apply_local_session_state(flags['started'], flags['paused'], session_index):
                 return self._s({'error': 'local race session is not connected'}, status=409)
             if not apply_local_pit_state(None, flags['lane'] or flags['box']):
@@ -732,6 +749,8 @@ class H(BaseHTTPRequestHandler):
                 payload = json.loads(q['data'][0])
                 if not isinstance(payload, dict) or not isinstance(payload.get('cars'), list):
                     raise ValueError('data must contain a cars array')
+                if not claim_client(self.client_address[0]):
+                    return self._s({'ok': True, 'ignored': True})
                 count = apply_local_roster(payload['cars'])
             except (json.JSONDecodeError, TypeError, ValueError) as ex:
                 return self._s({'error': str(ex)}, status=400)
@@ -765,6 +784,8 @@ class H(BaseHTTPRequestHandler):
             try:
                 if not isinstance(request.get('cars'), list):
                     raise ValueError('data must contain a cars array')
+                if not claim_client(self.client_address[0]):
+                    return self._s({'ok': True, 'ignored': True})
                 count = apply_local_roster(request['cars'])
             except (TypeError, ValueError) as ex:
                 return self._s({'error': str(ex)}, status=400)
