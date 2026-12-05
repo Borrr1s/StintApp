@@ -674,6 +674,7 @@ def cmd(d):
                 json.dump(C, f, ensure_ascii=False)
         elif a == 'pit_in' and t: pit_in(t, el())
         elif a == 'pit_out' and t: pit_out(t, el())
+        elif a == 'pen_clear' and t: t['pen'] = 0
         elif a == 'driver' and t: t['d'] = int(d['d']) % len(t['p'])
         elif a == 'plan' and t and t['i'] < C['N']:
             seconds = float(d['sec'])

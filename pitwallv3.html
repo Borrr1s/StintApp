@@ -141,8 +141,8 @@ async function tick(){
    const lapText=S.source==='client'?`круг ${Math.min((t.lap||0)+1,t.totalLaps||1)} / ${t.totalLaps||'—'}`:`${t.totalLaps||'—'} кругов в гонке`;
    const rowClass=t.pit?'pit':t.cls==='late'?'late':'';
    const lapRuleText=`${lapText} · пит-стопы ${t.completedStops}/${t.requiredStops} · стинт ${t.stintLap??'—'} круг / ${f(t.stintTime)} (лимит ${c.Smin}–${c.Smax} мин) · окно ${t.window[0]}–${t.window[1]} ${t.windowUnit}`;
-   return `<article class="lap-row ${rowClass}">
-    <div class="lap-team"><span class="lap-number">#${esc(t.c)}</span><div class="lap-names"><strong>${esc(carName)}</strong><small>${esc(t.pilot)}${t.pen?` · <span class="pen">штраф +${t.pen} с</span>`:''}</small></div></div>
+   return `<article class="lap-row ${rowClass}" data-c="${esc(t.c)}">
+    <div class="lap-team"><span class="lap-number">#${esc(t.c)}</span><div class="lap-names"><strong>${esc(carName)}</strong><small>${esc(t.pilot)}${t.pen?` · <span class="pen">штраф +${t.pen} с</span> <button data-a="pen_clear" title="Снять штраф">снять</button>`:''}</small></div></div>
     <div class="lap-stat track"><span>На трассе</span><strong>${f(t.trackTime||0)}</strong></div>
     <div class="lap-stat pit-time"><span>В пит-лейне</span><strong>${f(t.pitTime||0)}</strong></div>
     <div class="lap-state"><b>${esc(t.st)}</b><small>${lapRuleText}</small></div>
@@ -155,13 +155,14 @@ async function tick(){
    const info=t.pit?`выезд в ${f(t.out)}`:`пит-стопы ${t.completedStops}/${t.requiredStops} · окно ${t.window[0]}–${t.window[1]} ${t.windowUnit}`;
    return `<div class="r ${esc(t.cls)}" data-c="${esc(t.c)}"><div class="l1"><span class="no">#${esc(t.c)}</span><span class="nm">${esc(carName)}</span>
     <span class="pn">${esc(t.pilot)}${t.pit?' → <b>'+esc(t.next)+'</b>':''}</span><span class="mi">стинт ${t.i}/${t.N} · ${esc(info)}</span>
-    ${t.pen?`<span class="pen">штраф +${t.pen} с</span>`:''}
+    ${t.pen?`<span class="pen">штраф +${t.pen} с</span> <button data-a="pen_clear" title="Снять штраф">снять</button>`:''}
     <span class="ctl"><button data-a="${t.pit?'pit_out':'pit_in'}">${t.pit?'PIT OUT':'PIT IN'}</button> <button data-a="drv">пилот ▸</button></span>
     <span class="st ${bl}">${esc(t.st)}</span></div>
     <div class="bar"><i style="--progress:${t.fr};background:rgb(${t.col})"></i>${mk}<em>${big}<span>${esc(t.lbl)}</span></em></div></div>`}).join('')||'<div class="mu">Ожидание игровых данных. В одиночной игре откройте сессию AC; для полного списка машин запустите dedicated server.</div>'}
  else $('#g').innerHTML=''}
-$('#g').onpointerdown=ev=>{const b=ev.target.closest('button[data-a]');if(!b||!S)return;const c=b.closest('.r').dataset.c,t=S.teams.find(x=>x.c==c),a=b.dataset.a;
+$('#g').onpointerdown=ev=>{const b=ev.target.closest('button[data-a]');if(!b||!S)return;const c=b.closest('[data-c]').dataset.c,t=S.teams.find(x=>x.c==c),a=b.dataset.a;
  if(a=='drv')cmd({a:'driver',c,d:t.d+1});
+ else if(a=='pen_clear'){if(confirm('Снять штраф с машины #'+c+'?'))cmd({a,c})}
  else cmd({a,c})};
 $('#go').onclick=()=>cmd({a:S&&S.run?'pause':'start'});
 $('#rs').onclick=()=>confirm('Сбросить гонку?')&&cmd({a:'reset'});

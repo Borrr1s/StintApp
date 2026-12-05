@@ -175,6 +175,13 @@ class BridgeProtocolTests(unittest.TestCase):
         self.assertEqual(team['tot'][0], 0)
         self.assertFalse(team['pit'])
 
+    def test_pen_clear_command_removes_penalty(self):
+        ac_bridge.register_car(dict(id=0, name='Driver One', model='car_model',
+                                    connected=True))
+        ac_bridge.T['0']['pen'] = 45
+        ac_bridge.cmd({'a': 'pen_clear', 'c': '0'})
+        self.assertEqual(ac_bridge.T['0']['pen'], 0)
+
     def test_lap_window_miss_is_penalized_once_and_late_stop_counts(self):
         ac_bridge.C.update(mode='laps', stops=2, Smin=0.1, windowMin=3, windowMax=7,
                            pit=120, tol=10, pen=15, missedPen=30)
