@@ -50,7 +50,8 @@ class BridgeProtocolTests(unittest.TestCase):
         ac_bridge.AL.clear()
         ac_bridge.C.update(T=45, N=3, stops=2, mode='auto', Smin=11, Smax=16,
                            windowMin=11, windowMax=16, pit=180, pen=15,
-                           missedPen=30, tol=5, teams='0;Team A;Driver A,Driver B')
+                           missedPen=30, tol=5, pitPen=15, pitStep=10,
+                           teams='0;Team A;Driver A,Driver B')
         ac_bridge.R.update(base=0, t0=0, run=False, k=1, participants=0, started=False,
                            lastPacket=0, source='waiting', playerCarId=None, sampleAt=None,
                            localSessionStartRemaining=None, localPitLane=None, localPitAt=None,
@@ -240,9 +241,38 @@ class BridgeProtocolTests(unittest.TestCase):
         team = ac_bridge.T['0']
         team.update(lap=2, stintStartLap=0)
         ac_bridge.pit_in(team, 60)
-        ac_bridge.pit_out(team, 191)
-        self.assertEqual(team['pen'], 15)
+        ac_bridge.pit_out(team, 160)
+        self.assertEqual(team['pen'], 30)
         self.assertEqual(team['completedStops'], 1)
+
+    def test_longer_pit_stop_is_not_penalised(self):
+        ac_bridge.C.update(mode='laps', stops=1, Smin=0.1, windowMin=3, windowMax=7, pit=120, pitPen=15, pitStep=10)
+        ac_bridge.SESSION['mode'] = 'laps'
+        ac_bridge.register_car(dict(id=0, name='Driver One', model='m', connected=True))
+        team = ac_bridge.T['0']
+        team.update(lap=2, stintStartLap=0)
+        ac_bridge.pit_in(team, 60)
+        ac_bridge.pit_out(team, 400)
+        self.assertEqual(team['pen'], 0)
+
+    def test_entry_list_hides_unlisted_and_manual_hide(self):
+        ac_bridge.C['teams'] = '0;Team A;A\n1;Team B;B'
+        ac_bridge.build()
+        ac_bridge.apply_local_sample(dict(status=2, session=ac_bridge.SESSION_RACE, session_time_left=0,
+                                          in_pit_lane=False, active_cars=3, player_car_id=0,
+                                          car_model='m', player_name='A', track='t', track_config='',
+                                          number_of_laps=0, completed_laps=0, packet_id=1), {})
+        roster = [dict(id=i, name=n, model='m', inPitLane=False, inPitBox=False, lap=0)
+                  for i, n in ((0, 'A'), (1, 'B'), (7, 'Steward'))]
+        ac_bridge.apply_local_roster(roster)
+        self.assertEqual([t['c'] for t in ac_bridge.state()['teams']], ['0', '1'])
+        ac_bridge.cmd(dict(a='hide', c='1'))
+        self.assertEqual([t['c'] for t in ac_bridge.state()['teams']], ['0'])
+        ac_bridge.cmd(dict(a='unhide', c='1'))
+        self.assertEqual(len(ac_bridge.state()['teams']), 2)
+        roster[0]['pos'], roster[1]['pos'] = 2, 1
+        ac_bridge.apply_local_roster(roster)
+        self.assertEqual([t['c'] for t in ac_bridge.state()['teams']], ['1', '0'])
 
     def test_calibration_requires_fresh_server_position(self):
         with self.assertRaisesRegex(RuntimeError, 'UDP_PLUGIN_ADDRESS'):
@@ -346,6 +376,8 @@ class BridgeProtocolTests(unittest.TestCase):
         self.assertIsNone(ac_bridge.R['localPitLane'])
 
     def test_csp_roster_adds_all_active_cars_and_filters_control_car(self):
+        ac_bridge.C['teams'] = ''
+        ac_bridge.build()
         sample = dict(status=2, session=ac_bridge.SESSION_RACE, session_time_left=0,
                       in_pit_lane=False, active_cars=3, player_car_id=0,
                       car_model='car_zero', player_name='Local Driver',
@@ -427,6 +459,8 @@ class BridgeProtocolTests(unittest.TestCase):
         self.assertEqual(ac_bridge.participant_count(), 2)
 
     def test_local_roster_post_accepts_car_list(self):
+        ac_bridge.C['teams'] = ''
+        ac_bridge.build()
         server = ThreadingHTTPServer(('127.0.0.1', 0), ac_bridge.H)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -577,7 +611,7 @@ class BridgeProtocolTests(unittest.TestCase):
         team = ac_bridge.state()['teams'][0]
         self.assertFalse(ac_bridge.T['0']['pit'])
         self.assertEqual(ac_bridge.T['0']['i'], 0)
-        self.assertEqual(ac_bridge.T['0']['pen'], 15)
+        self.assertEqual(ac_bridge.T['0']['pen'], 180)
         self.assertGreaterEqual(team['pitTime'], 64)
         self.assertGreaterEqual(team['trackTime'], 0)
         self.assertEqual(team['totalLaps'], 4)

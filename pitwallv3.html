@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pit Wall</title>
 <style>
 :root{--bg:#0a0d12;--pn:#121820;--ln:#28313d;--tx:#f3f6fa;--mu:#8995a4;--pit:#ffad32;--bad:#ff4e55;--ok:#42d392;color-scheme:dark}
@@ -13,10 +13,10 @@ header{height:68px;display:flex;gap:14px;align-items:center;padding:0 24px;backg
 button,select,input,textarea{font:inherit;color:inherit;background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:4px 10px}
 button{cursor:pointer}button:hover{border-color:var(--mu)}:focus-visible{outline:2px solid var(--pit);outline-offset:2px}
 .mu{color:var(--mu);font-size:14px}.bc .ctl{display:none!important}
-#set{padding:10px 20px;border-bottom:1px solid var(--ln)}.f{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:8px}
+#rules{display:flex;gap:28px;flex-wrap:wrap;padding:8px 24px;background:#0e141b;border-bottom:1px solid var(--ln);font-size:15px}#rules span{color:var(--mu);text-transform:uppercase;letter-spacing:.1em;font-size:12px;margin-right:8px}#rules b{font-size:20px;font-variant-numeric:tabular-nums}.pos{display:inline-block;min-width:2.2em;text-align:center;padding:2px 6px;border-radius:4px;background:#1d2733;color:var(--tx);font-weight:700;margin-right:10px}#set{padding:10px 20px;border-bottom:1px solid var(--ln)}.f{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:8px}
 .f label{display:grid;gap:3px;font-size:13px;color:var(--mu)}.f label[hidden]{display:none}input[type=number]{width:84px}textarea{width:min(520px,100%)}
 .settings-note{margin:8px 0 0;max-width:1100px}
-#g{display:grid;grid-auto-rows:minmax(92px,1fr);height:calc(100vh - 68px);overflow:auto}
+#g{display:grid;grid-auto-rows:minmax(92px,190px);align-content:start;height:calc(100vh - 106px);overflow:auto}
 .r{display:flex;flex-direction:column;gap:6px;padding:6px 20px 8px;background:var(--pn);border-bottom:1px solid var(--bg)}
 .r.pit .st{color:var(--pit)}.r.late .st{color:var(--bad)}
 .l1{display:flex;align-items:baseline;gap:18px;white-space:nowrap;font-size:2.2vh}
@@ -56,33 +56,36 @@ button{cursor:pointer}button:hover{border-color:var(--mu)}:focus-visible{outline
 @media(max-width:760px){header{padding:0 12px;gap:8px}#clk{font-size:30px;min-width:100px}#session{display:none}.lap-row{grid-template-columns:minmax(145px,1.2fr) repeat(2,minmax(90px,.8fr));column-gap:12px;padding:10px 14px}.lap-state{grid-column:1/-1;grid-row:2;display:flex;justify-self:stretch;justify-content:space-between}.lap-state b{padding:4px 8px}.lap-row{grid-template-rows:1fr 1fr 5px}.lap-progress{grid-row:3}.lap-names strong{font-size:17px}.lap-names small{font-size:12px}.lap-stat strong{font-size:23px}.lap-number{font-size:28px}}
 </style></head><body>
 <header>
- <div id="clk">--:--</div><span id="clockTitle" class="ttl">до финиша</span>
- <span id="part" class="mu">участников: 0</span>
- <span id="session">сессия AC не подключена</span>
- <span class="ctl"><button id="go">Старт</button> <button id="rs">Сброс</button> <button id="tg">Настройки</button>
- <input id="url" size="24" title="адрес моста"> <span id="fd" class="mu"></span> <span class="mu">B — режим эфира</span></span>
+ <div id="clk">--:--</div><span id="clockTitle" class="ttl">time to finish</span>
+ <span id="part" class="mu">cars: 0</span>
+ <span id="session">AC session not connected</span>
+ <span class="ctl"><button id="go">Start</button> <button id="rs">Reset</button> <button id="tg">Settings</button>
+ <input id="url" size="24" title="Bridge address"> <span id="fd" class="mu"></span> <span class="mu">Press B for broadcast mode</span></span>
 </header>
+<div id="rules"></div>
 <section id="set" class="ctl" hidden>
  <div class="f">
-  <label>Режим правил<select id="mode"><option value="auto">Авто по Assetto Corsa</option><option value="timed">По времени</option><option value="laps">По кругам</option></select></label>
-  <label id="prLabel">Формат<select id="pr"><option value="45,3">45 мин · 3 стинта</option><option value="90,6">90 мин · 6 стинтов</option><option value="90,5">90 мин · 5 стинтов</option></select></label>
-  <label id="TLabel">Гонка, мин<input type="number" id="T" min="1"></label><label id="NLabel">Стинтов<input type="number" id="N" min="1"></label>
-  <label id="stopsLabel">Обязательных пит-стопов (круги)<input type="number" id="stops" min="0"></label>
-  <label>Стинт мин, мин<input type="number" id="Smin" min="0.1" step="any"></label><label>Стинт макс, мин<input type="number" id="Smax" min="0.1" step="any"></label>
-  <label id="windowMinLabel">Окно пит-стопа от, мин<input type="number" id="windowMin" min="0.1" step="any"></label>
-  <label id="windowMaxLabel">Окно пит-стопа до, мин<input type="number" id="windowMax" min="0.1" step="any"></label>
-  <label>Штраф, с<input type="number" id="pen" min="0"></label><label>Пит-лейн, с<input type="number" id="pit" min="1"></label><label>Допуск пит-лейн, с<input type="number" id="tol" min="0"></label>
+  <label>Race format<select id="mode"><option value="auto">Auto (from Assetto Corsa)</option><option value="timed">Timed race</option><option value="laps">Lap race</option></select></label>
+  <label id="TLabel">Race length, min<input type="number" id="T" min="1"></label><label id="NLabel">Stints<input type="number" id="N" min="1"></label>
+  <label id="stopsLabel">Required pit stops<input type="number" id="stops" min="0"></label>
+  <label>Min stint, min<input type="number" id="Smin" min="0.1" step="any"></label><label>Max stint, min<input type="number" id="Smax" min="0.1" step="any"></label>
+  <label id="windowMinLabel">Pit window opens, min<input type="number" id="windowMin" min="0.1" step="any"></label>
+  <label id="windowMaxLabel">Pit window closes, min<input type="number" id="windowMax" min="0.1" step="any"></label>
+  <label>Stint-limit penalty, s<input type="number" id="pen" min="0"></label>
+  <label>Min pit-lane time, s<input type="number" id="pit" min="1"></label>
+  <label>Short-stop penalty, +s<input type="number" id="pitPen" min="0"></label>
+  <label>per every, s short<input type="number" id="pitStep" min="1"></label>
  </div>
- <div class="f"><label>Команды: car_id (из AC) ; название ; пилоты через запятую<textarea id="tm" rows="5"></textarea></label><button id="fill" type="button">Заполнить из сервера</button><button id="ap">Применить (сбросит гонку)</button></div>
- <p class="mu settings-note">В режиме времени число пит-стопов равно числу стинтов минус один; вручную оно задаётся только для гонки по кругам. Окно повторяется от начала каждого стинта. Ранний пит не штрафуется за окно и не засчитывается; после закрытия окна начисляется +30 с, если обязательные остановки ещё остались. Время стинта и время на пит-лейне проверяются отдельно.</p>
-</section>
-<main id="g"></main>
+ <div class="f"><label>Entry list: car_id ; team name ; drivers (comma separated)<textarea id="tm" rows="5"></textarea></label><button id="fill" type="button">Fill from server</button><button id="ap">Apply (resets the race)</button></div>
+ <div class="f"><span class="mu">Hidden cars:</span><span id="hid" class="mu">none</span></div>
+ <p class="mu settings-note">If an entry list is set, only listed cars are shown (organiser and spectator accounts are filtered out). Timed race: stops = stints − 1. Lap race: set required stops and the pit window in laps. A pit stop shorter than the minimum adds the short-stop penalty for every started step of missing time (e.g. +15 s per 10 s short); longer stops are never penalised. Missing the pit window adds +30 s.</p>
+</section><main id="g"></main>
 <div id="al" hidden><b></b><span></span></div>
 <script>
 const $=s=>document.querySelector(s);
 const f=s=>{s=Math.round(Math.abs(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fields=['T','N','stops','Smin','Smax','windowMin','windowMax','pen','pit','tol'];
+const fields=['T','N','stops','Smin','Smax','windowMin','windowMax','pen','pit','pitPen','pitStep'];
 let U='http://localhost:8765';try{U=localStorage.pwu||U}catch(e){}
 let S=null,lastAl=null,alT,filled=0,tickPending=false;
 const carNames=new Map();
@@ -100,72 +103,78 @@ const cmd=async o=>{
   const response=await fetch(U+'/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});
   const result=await response.json();
   if(!response.ok)throw new Error(result.error||`HTTP ${response.status}`);
- }catch(error){say({cls:'bad',h:'Ошибка команды',s:error.message||'Не удалось связаться с мостом',sec:9})}
+ }catch(error){say({cls:'bad',h:'Command failed',s:error.message||'Could not reach the bridge',sec:9})}
 };
 function updateWindowLabels(){
  const laps=$('#mode').value==='laps'||($('#mode').value==='auto'&&S?.sessionMode==='laps');
  $('#stopsLabel').hidden=!laps;
  $('#stops').disabled=!laps;
- for(const id of ['pr','T','N']){$('#'+id+'Label').hidden=laps;$('#'+id).disabled=laps}
- $('#windowMinLabel').firstChild.textContent=laps?'Окно пит-стопа от, круг':'Окно пит-стопа от, мин';
- $('#windowMaxLabel').firstChild.textContent=laps?'Окно пит-стопа до, круг':'Окно пит-стопа до, мин';
+ for(const id of ['T','N']){$('#'+id+'Label').hidden=laps;$('#'+id).disabled=laps}
+ $('#windowMinLabel').firstChild.textContent=laps?'Pit window opens, lap':'Pit window opens, min';
+ $('#windowMaxLabel').firstChild.textContent=laps?'Pit window closes, lap':'Pit window closes, min';
  $('#windowMin').step=laps?'1':'any';$('#windowMax').step=laps?'1':'any';
 }
 function say(a){const e=$('#al');e.className=a.cls;e.hidden=false;e.querySelector('b').textContent=a.h;e.querySelector('span').textContent=a.s;clearTimeout(alT);alT=setTimeout(()=>e.hidden=true,a.sec*1000)}
 async function tick(){
  if(tickPending)return;
  tickPending=true;
- try{S=await(await fetch(U+'/state',{cache:'no-store'})).json();const src={server:'сервер AC UDP',client:'локальная телеметрия AC',waiting:'ожидание AC'};let rosterWarning='';if(S.source==='client'&&S.acOnline&&S.rosterCars===0)rosterWarning=S.rosterRequests>0?' · CSP roster: запрос дошёл, но состав не принят':' · CSP roster не отправлен: проверьте Lua app STINT / PIT WALL';$('#fd').textContent='HTTP: онлайн · '+(S.acOnline?(src[S.source]||'данные AC'):'ожидание игры/сервера')+rosterWarning}catch(e){S=null;$('#fd').textContent='HTTP: нет связи'}finally{tickPending=false}
+ try{S=await(await fetch(U+'/state',{cache:'no-store'})).json();const src={server:'AC server UDP',client:'local AC telemetry',waiting:'waiting for AC'};let rosterWarning='';if(S.source==='client'&&S.acOnline&&S.rosterCars===0)rosterWarning=S.rosterRequests>0?' · CSP roster: request received but not accepted':' · CSP roster not sent: check the StintHUD app in AC';$('#fd').textContent='Bridge online · '+(S.acOnline?(src[S.source]||'AC data'):'waiting for game/server')+rosterWarning}catch(e){S=null;$('#fd').textContent='Bridge offline'}finally{tickPending=false}
  if(S){const c=S.cfg;
   if(!filled){filled=1;fields.forEach(k=>$('#'+k).value=c[k]);$('#mode').value=c.mode||'auto';$('#tm').value=c.teams}
   updateWindowLabels();
   const session=S.session||{};
   $('#session').textContent=session.track
-    ? `${session.track}${session.trackConfig?' · '+session.trackConfig:''} · ${session.name||'сессия'}${session.type===2?' · гонка':''}`
-    : 'Ожидание данных сессии AC';
+    ? `${session.track}${session.trackConfig?' · '+session.trackConfig:''} · ${session.name||'session'}${session.type===2?' · race':''}`
+    : 'Waiting for AC session data';
   if(lastAl===null||S.alMax<lastAl)lastAl=S.alMax;
   S.al.forEach(a=>{if(a.n>lastAl&&a.age<a.sec){lastAl=a.n;say(a)}});
   const lapMode=S.mode==='laps';
   const clientTimeLeft=!lapMode&&S.source==='client'&&Number.isFinite(session.timeLeft);
   const rem=clientTimeLeft?session.timeLeft:c.T*60-S.e;
-  $('#clk').textContent=lapMode?f(S.e):(S.run||S.e>0)?(rem>0?f(rem):'ФИНИШ'):f(c.T*60);
+  $('#clk').textContent=lapMode?f(S.e):(S.run||S.e>0)?(rem>0?f(rem):'FINISH'):f(c.T*60);
   if(clientTimeLeft&&!S.run&&S.e<=0)$('#clk').textContent=f(rem);
-  $('#clockTitle').textContent=lapMode?'время гонки':'до финиша';
-  $('#part').textContent='участников: ' + (S.participants ?? 0);
-  $('#go').textContent=S.run?'Пауза':'Старт';
-  const teams=[...S.teams].sort((a,b)=>Number(a.c)-Number(b.c));
+  $('#clockTitle').textContent=lapMode?'race time':'time to finish';
+  $('#part').textContent='cars: ' + (S.participants ?? 0);
+  $('#go').textContent=S.run?'Pause':'Start';
+  const teams=S.teams;
+  const posBadge=t=>t.pos?`<span class="pos">P${t.pos}</span>`:'';
+  const hideBtn=t=>`<span class="ctl"><button data-a="hide" title="Remove this car from the board">hide</button></span>`;
+  const penTxt=t=>t.pen?`<span class="pen">penalty +${t.pen} s</span> <button data-a="pen_clear" title="Clear penalty">clear</button>`:'';
+  const u=lapMode?'lap':'min';
+  $('#rules').innerHTML=`<div><span>Pit window</span><b>${c.windowMin}–${c.windowMax} ${u}</b></div><div><span>Min pit-lane time</span><b>${f(c.pit)}</b></div><div><span>Stint limit</span><b>${c.Smin}–${c.Smax} min</b></div><div><span>${lapMode?'Race time':'Time to finish'}</span><b>${$('#clk').textContent}</b></div>`;
+  $('#hid').innerHTML=(S.hidden||[]).length?S.hidden.map(h=>`#${esc(h)} <button data-a="unhide" data-id="${esc(h)}">show</button>`).join(' '):'none';
   $('#g').innerHTML=lapMode?teams.map((t,index)=>{
    const carName=stableCarName(t);
    const elapsed=Math.max(1,S.e||0),trackPct=Math.min(100,(t.trackTime||0)/elapsed*100);
    const pitPct=Math.min(100-trackPct,(t.pitTime||0)/elapsed*100);
-   const lapText=S.source==='client'?`круг ${Math.min((t.lap||0)+1,t.totalLaps||1)} / ${t.totalLaps||'—'}`:`${t.totalLaps||'—'} кругов в гонке`;
+   const lapText=S.source==='client'?`lap ${Math.min((t.lap||0)+1,t.totalLaps||1)} / ${t.totalLaps||'—'}`:`${t.totalLaps||'—'} laps in race`;
    const rowClass=t.pit?'pit':t.cls==='late'?'late':'';
-   const lapRuleText=`${lapText} · пит-стопы ${t.completedStops}/${t.requiredStops} · стинт ${t.stintLap??'—'} круг / ${f(t.stintTime)} (лимит ${c.Smin}–${c.Smax} мин) · окно ${t.window[0]}–${t.window[1]} ${t.windowUnit}`;
+   const lapRuleText=`${lapText} · stops ${t.completedStops}/${t.requiredStops} · stint lap ${t.stintLap??'—'} / ${f(t.stintTime)}`;
    return `<article class="lap-row ${rowClass}" data-c="${esc(t.c)}">
-    <div class="lap-team"><span class="lap-number">#${esc(t.c)}</span><div class="lap-names"><strong>${esc(carName)}</strong><small>${esc(t.pilot)}${t.pen?` · <span class="pen">штраф +${t.pen} с</span> <button data-a="pen_clear" title="Снять штраф">снять</button>`:''}</small></div></div>
-    <div class="lap-stat track"><span>На трассе</span><strong>${f(t.trackTime||0)}</strong></div>
-    <div class="lap-stat pit-time"><span>В пит-лейне</span><strong>${f(t.pitTime||0)}</strong></div>
+    <div class="lap-team">${posBadge(t)}<span class="lap-number">#${esc(t.c)}</span><div class="lap-names"><strong>${esc(carName)}</strong><small>${esc(t.pilot)} ${penTxt(t)} ${hideBtn(t)}</small></div></div>
+    <div class="lap-stat track"><span>On track</span><strong>${f(t.trackTime||0)}</strong></div>
+    <div class="lap-stat pit-time"><span>In pit lane</span><strong>${f(t.pitTime||0)}</strong></div>
     <div class="lap-state"><b>${esc(t.st)}</b><small>${lapRuleText}</small></div>
-    <div class="lap-progress" aria-label="время на трассе и в пит-лейне"><i style="width:${trackPct}%"></i><em style="left:${trackPct}%;width:${pitPct}%"></em></div>
-   </article>`}).join('')||'<div class="lap-empty">Ожидание данных локальной сессии Assetto Corsa</div>'
+    <div class="lap-progress" aria-label="track and pit-lane time"><i style="width:${trackPct}%"></i><em style="left:${trackPct}%;width:${pitPct}%"></em></div>
+   </article>`}).join('')||'<div class="lap-empty">Waiting for Assetto Corsa session data</div>'
   :teams.map((t,index)=>{
    const carName=stableCarName(t);
-   const bl=/СЕЙЧАС|ПЕРЕСТОЙ/.test(t.st)?'bl':'',big=(t.big<0?'+':'')+f(t.big);
+   const bl=/NOW|OVER TIME/.test(t.st)?'bl':'',big=(t.big<0?'+':'')+f(t.big);
    const mk=t.mk?`<u style="left:${t.mk[0]*100}%"></u><u class="p" style="left:${t.mk[1]*100}%"></u>`:'';
-   const info=t.pit?`выезд в ${f(t.out)}`:`пит-стопы ${t.completedStops}/${t.requiredStops} · окно ${t.window[0]}–${t.window[1]} ${t.windowUnit}`;
-   return `<div class="r ${esc(t.cls)}" data-c="${esc(t.c)}"><div class="l1"><span class="no">#${esc(t.c)}</span><span class="nm">${esc(carName)}</span>
-    <span class="pn">${esc(t.pilot)}${t.pit?' → <b>'+esc(t.next)+'</b>':''}</span><span class="mi">стинт ${t.i}/${t.N} · ${esc(info)}</span>
-    ${t.pen?`<span class="pen">штраф +${t.pen} с</span> <button data-a="pen_clear" title="Снять штраф">снять</button>`:''}
-    <span class="ctl"><button data-a="${t.pit?'pit_out':'pit_in'}">${t.pit?'PIT OUT':'PIT IN'}</button> <button data-a="drv">пилот ▸</button></span>
+   const info=t.pit?`release at ${f(t.out)}`:`stops ${t.completedStops}/${t.requiredStops}`;
+   return `<div class="r ${esc(t.cls)}" data-c="${esc(t.c)}"><div class="l1">${posBadge(t)}<span class="no">#${esc(t.c)}</span><span class="nm">${esc(carName)}</span>
+    <span class="pn">${esc(t.pilot)}${t.pit?' → <b>'+esc(t.next)+'</b>':''}</span><span class="mi">stint ${t.i}/${t.N} · ${esc(info)}</span>
+    ${penTxt(t)}
+    <span class="ctl"><button data-a="${t.pit?'pit_out':'pit_in'}">${t.pit?'PIT OUT':'PIT IN'}</button> <button data-a="drv">driver ▸</button> <button data-a="hide" title="Remove this car from the board">hide</button></span>
     <span class="st ${bl}">${esc(t.st)}</span></div>
-    <div class="bar"><i style="--progress:${t.fr};background:rgb(${t.col})"></i>${mk}<em>${big}<span>${esc(t.lbl)}</span></em></div></div>`}).join('')||'<div class="mu">Ожидание игровых данных. В одиночной игре откройте сессию AC; для полного списка машин запустите dedicated server.</div>'}
+    <div class="bar"><i style="--progress:${t.fr};background:rgb(${t.col})"></i>${mk}<em>${big}<span>${esc(t.lbl)}</span></em></div></div>`}).join('')||'<div class="mu">Waiting for game data. In single player open an AC session; for the full car list run a dedicated server.</div>'}
  else $('#g').innerHTML=''}
-$('#g').onpointerdown=ev=>{const b=ev.target.closest('button[data-a]');if(!b||!S)return;const c=b.closest('[data-c]').dataset.c,t=S.teams.find(x=>x.c==c),a=b.dataset.a;
+const onAction=ev=>{const b=ev.target.closest('button[data-a]');if(!b||!S)return;const holder=b.closest('[data-c]'),c=holder?holder.dataset.c:b.dataset.id,t=S.teams.find(x=>x.c==c),a=b.dataset.a;
  if(a=='drv')cmd({a:'driver',c,d:t.d+1});
- else if(a=='pen_clear'){if(confirm('Снять штраф с машины #'+c+'?'))cmd({a,c})}
+ else if(a=='pen_clear'){if(confirm('Clear the penalty for car #'+c+'?'))cmd({a,c})}
  else cmd({a,c})};
-$('#go').onclick=()=>cmd({a:S&&S.run?'pause':'start'});
-$('#rs').onclick=()=>confirm('Сбросить гонку?')&&cmd({a:'reset'});
+$('#g').onpointerdown=onAction;$('#hid').onclick=onAction;$('#go').onclick=()=>cmd({a:S&&S.run?'pause':'start'});
+$('#rs').onclick=()=>confirm('Reset the race?')&&cmd({a:'reset'});
 $('#tg').onclick=()=>$('#set').hidden=!$('#set').hidden;
 $('#mode').onchange=()=>{
  if($('#mode').value==='laps'&&$('#windowMin').value==='11'&&$('#windowMax').value==='16'){
@@ -173,12 +182,11 @@ $('#mode').onchange=()=>{
  }
  updateWindowLabels();
 };
-$('#pr').onchange=e=>[$('#T').value,$('#N').value]=e.target.value.split(',');
-$('#fill').onclick=()=>{if(!S||!S.teams.length){alert('Нет подключённых машин. Дождитесь данных AC.');return}$('#tm').value=[...S.teams].sort((a,b)=>a.c-b.c).map(t=>`${t.c} ; ${t.n} ; ${t.p.join(', ')}`).join('\n')};
-$('#ap').onclick=()=>{const cfg={teams:$('#tm').value};['T','N','Smin','Smax','pen','pit','tol'].forEach(k=>cfg[k]=+$('#'+k).value);
- cfg.mode=$('#mode').value;cfg.stops=+$('#stops').value;
+$('#fill').onclick=()=>{if(!S||!S.teams.length){alert('No connected cars yet. Wait for AC data.');return}$('#tm').value=[...S.teams].map(t=>`${t.c} ; ${t.n} ; ${t.p.join(', ')}`).join('\n')};
+$('#ap').onclick=()=>{const cfg={teams:$('#tm').value};['T','N','Smin','Smax','pen','pit','pitPen','pitStep'].forEach(k=>cfg[k]=+$('#'+k).value);
+ cfg.tol=S?S.cfg.tol:5;cfg.mode=$('#mode').value;cfg.stops=+$('#stops').value;
  cfg.windowMin=+$('#windowMin').value;cfg.windowMax=+$('#windowMax').value;
- if(confirm('Применить и сбросить гонку?'))cmd({a:'cfg',cfg})};
+ if(confirm('Apply settings and reset the race?'))cmd({a:'cfg',cfg})};
 $('#url').value=U;$('#url').onchange=e=>{U=e.target.value;try{localStorage.pwu=U}catch(x){}filled=0};
 document.onkeydown=e=>{if(e.key.toLowerCase()=='b'&&!/INPUT|TEXTAREA/.test(e.target.tagName))document.body.classList.toggle('bc')};
 setInterval(tick,400);tick();

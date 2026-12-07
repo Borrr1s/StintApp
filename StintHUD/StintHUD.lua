@@ -45,12 +45,12 @@ local function poll()
   web.get(bridgeURL() .. '/state', function(err, response)
     if err or not response or response.status ~= 200 then
       S = nil
-      connectionError = 'Нет связи с Pit Wall'
+      connectionError = 'No connection to Pit Wall'
       return
     end
     local ok, state = pcall(JSON.parse, response.body)
     S = ok and state or nil
-    connectionError = S and '' or 'Не удалось прочитать состояние Pit Wall'
+    connectionError = S and '' or 'Could not read Pit Wall state'
   end)
 end
 
@@ -100,7 +100,7 @@ local function syncACSignal(dt)
   web.get(endpoint, function(err, response)
     signalPending = false
     if err or not response or response.status ~= 200 then
-      connectionError = 'Нет связи с AC телеметрией'
+      connectionError = 'No AC telemetry'
       return
     end
     connectionError = ''
@@ -144,10 +144,10 @@ local function syncSessionRoster(dt)
       end
       rosterLaps[id] = {lap = lap, sector = sector}
       cars[#cars + 1] = string.format(
-        '{"id":%d,"name":%s,"model":%s,"inPitLane":%s,"inPitBox":%s,"lap":%d}',
+        '{"id":%d,"name":%s,"model":%s,"inPitLane":%s,"inPitBox":%s,"lap":%d,"pos":%d}',
         id, jsonString(ac.getDriverName(id)), jsonString(ac.getCarName(id)),
         car.isInPitlane and 'true' or 'false', car.isInPit and 'true' or 'false',
-        math.max(0, lap))
+        math.max(0, lap), math.max(0, math.floor(tonumber(car.racePosition) or 0)))
     end
   end
 
@@ -158,7 +158,7 @@ local function syncSessionRoster(dt)
     payload, function(err, response)
     rosterPending = false
     if err or not response or response.status ~= 200 then
-      rosterError = tostring(err or (response and response.status) or 'ошибка HTTP')
+      rosterError = tostring(err or (response and response.status) or 'HTTP error')
     else
       rosterError = ''
     end
@@ -168,27 +168,27 @@ end
 local function drawSettings()
   local value, changed = ui.inputText('Pit Wall URL', st.url)
   if changed then st.url = value end
-  value, changed = ui.inputText('ID команды (пусто = моя машина)', st.team)
+  value, changed = ui.inputText('Team car ID (empty = my car)', st.team)
   if changed then st.team = value end
 
-  if ui.checkbox('Команда и пилот', st.showTeam) then st.showTeam = not st.showTeam end
+  if ui.checkbox('Team and driver', st.showTeam) then st.showTeam = not st.showTeam end
   ui.sameLine()
-  if ui.checkbox('До финиша', st.showRaceTime) then st.showRaceTime = not st.showRaceTime end
+  if ui.checkbox('Time to finish', st.showRaceTime) then st.showRaceTime = not st.showRaceTime end
   ui.sameLine()
-  if ui.checkbox('Таймер', st.showTimer) then st.showTimer = not st.showTimer end
-  if ui.checkbox('Полоса стинта', st.showBar) then st.showBar = not st.showBar end
+  if ui.checkbox('Timer', st.showTimer) then st.showTimer = not st.showTimer end
+  if ui.checkbox('Stint bar', st.showBar) then st.showBar = not st.showBar end
   ui.sameLine()
-  if ui.checkbox('Круги', st.showLaps) then st.showLaps = not st.showLaps end
-  if ui.checkbox('Статус', st.showStatus) then st.showStatus = not st.showStatus end
+  if ui.checkbox('Laps', st.showLaps) then st.showLaps = not st.showLaps end
+  if ui.checkbox('Status', st.showStatus) then st.showStatus = not st.showStatus end
   ui.sameLine()
-  if ui.checkbox('Штраф', st.showPenalty) then st.showPenalty = not st.showPenalty end
+  if ui.checkbox('Penalty', st.showPenalty) then st.showPenalty = not st.showPenalty end
 
   local opacity
-  opacity, changed = ui.slider('Прозрачность фона', st.opacity, 0, 1, '%.2f')
+  opacity, changed = ui.slider('Background opacity', st.opacity, 0, 1, '%.2f')
   if changed then st.opacity = opacity end
-  ui.colorPicker('Цвет акцента', st.color)
+  ui.colorPicker('Accent color', st.color)
   ui.sameLine()
-  ui.colorPicker('Цвет текста', st.textColor)
+  ui.colorPicker('Text color', st.textColor)
 end
 
 local function drawLapCard(team, position, width)
@@ -218,7 +218,7 @@ local function drawLapCard(team, position, width)
     ui.drawRectFilled(statusPosition, statusPosition + vec2(104, 24),
       team.pit and rgbm(0.28, 0.18, 0.07, 1) or rgbm(0.07, 0.22, 0.15, 1), 4)
     ui.setCursor(statusPosition + vec2(8, 3))
-    ui.textColored(team.pit and 'В ПИТЕ' or 'НА ТРАССЕ', statusColor)
+    ui.textColored(team.pit and 'IN PIT' or 'ON TRACK', statusColor)
   end
 
   local metricWidth = (cardWidth - 42) / 2
@@ -228,13 +228,13 @@ local function drawLapCard(team, position, width)
     ui.drawRectFilled(left, left + vec2(metricWidth, 70), rgbm(0.09, 0.12, 0.15, 1), 4)
     ui.drawRectFilled(right, right + vec2(metricWidth, 70), rgbm(0.09, 0.12, 0.15, 1), 4)
     ui.setCursor(left + vec2(10, 4))
-    ui.textColored('НА ТРАССЕ', rgbm(0.56, 0.64, 0.7, 1))
+    ui.textColored('ON TRACK', rgbm(0.56, 0.64, 0.7, 1))
     ui.setCursor(left + vec2(10, 7))
     ui.pushFont(ui.Font.Huge)
     ui.textColored(formatTime(trackTime), st.color)
     ui.popFont()
     ui.setCursor(right + vec2(10, 4))
-    ui.textColored('В ПИТ-ЛЕЙНЕ', rgbm(0.56, 0.64, 0.7, 1))
+    ui.textColored('IN PIT LANE', rgbm(0.56, 0.64, 0.7, 1))
     ui.setCursor(right + vec2(10, 7))
     ui.pushFont(ui.Font.Huge)
     ui.textColored(formatTime(pitTime), rgbm(1, 0.68, 0.2, 1))
@@ -257,14 +257,14 @@ local function drawLapCard(team, position, width)
     ui.setCursor(card + vec2(16, 150))
   end
   if st.showLaps then
-    ui.textColored(string.format('КРУГ  %d / %d', lap, team.totalLaps or 0),
+    ui.textColored(string.format('LAP  %d / %d', lap, team.totalLaps or 0),
       rgbm(0.68, 0.75, 0.82, 1))
   end
   if st.showLaps and st.showPenalty and team.pen > 0 then
     ui.sameLine()
   end
   if st.showPenalty and team.pen > 0 then
-    ui.textColored('ШТРАФ +' .. team.pen .. ' с', rgbm(1, 0.3, 0.3, 1))
+    ui.textColored('PENALTY +' .. team.pen .. ' s', rgbm(1, 0.3, 0.3, 1))
   end
 end
 
@@ -280,24 +280,24 @@ function windowMain(dt)
   ui.drawRectFilled(position, position + vec2(width, 186), rgbm(0.025, 0.04, 0.055, st.opacity))
 
   if not S then
-    ui.textColored(connectionError ~= '' and connectionError or 'ОЖИДАНИЕ ДАННЫХ ASSETTO CORSA',
+    ui.textColored(connectionError ~= '' and connectionError or 'WAITING FOR ASSETTO CORSA DATA',
       rgbm.colors.orange)
-    ui.text('Локальный мост: ' .. st.url)
+    ui.text('Local bridge: ' .. st.url)
     return
   end
 
   if rosterError ~= '' then
-    ui.textColored('Ошибка передачи состава: ' .. rosterError, rgbm.colors.orange)
+    ui.textColored('Roster upload error: ' .. rosterError, rgbm.colors.orange)
   end
 
   local team = findTeam()
   if not team then
-    ui.textColored(S.session and S.session.name or 'СЕССИЯ AC НЕ ОПРЕДЕЛЕНА',
+    ui.textColored(S.session and S.session.name or 'AC SESSION NOT DETECTED',
       rgbm.colors.orange)
-    ui.text(string.format('%s  ·  машин: %s', S.source or 'ожидание',
+    ui.text(string.format('%s  ·  cars: %s', S.source or 'waiting',
       tostring(S.participants or 0)))
-    ui.text(st.team ~= '' and ('Не найдена команда #' .. st.team)
-      or 'Команда игрока не найдена')
+    ui.text(st.team ~= '' and ('Team not found #' .. st.team)
+      or 'Player team not found')
     return
   end
 
@@ -315,10 +315,18 @@ function windowMain(dt)
   if st.showRaceTime then
     local left = raceTimeLeft()
     local started = S.run or (tonumber(S.e) or 0) > 0 or S.source == 'client'
-    ui.textColored('ДО ФИНИША  ', rgbm(0.56, 0.64, 0.7, 1))
+    ui.textColored('TO FINISH  ', rgbm(0.56, 0.64, 0.7, 1))
     ui.sameLine()
-    ui.textColored((left and left <= 0 and started) and 'ФИНИШ' or formatTime(left),
+    ui.textColored((left and left <= 0 and started) and 'FINISH' or formatTime(left),
       st.textColor)
+  end
+
+  if S.cfg then
+    local unit = S.mode == 'laps' and 'lap' or 'min'
+    ui.textColored('PIT WINDOW  ', rgbm(0.56, 0.64, 0.7, 1))
+    ui.sameLine()
+    ui.textColored(string.format('%g–%g %s   MIN PIT %s', S.cfg.windowMin or 0,
+      S.cfg.windowMax or 0, unit, formatTime(S.cfg.pit or 0)), st.textColor)
   end
 
   do
@@ -352,7 +360,7 @@ function windowMain(dt)
   end
 
   if st.showPenalty and team.pen > 0 then
-    ui.text('Штраф +' .. team.pen .. ' с')
+    ui.text('Penalty +' .. team.pen .. ' s')
   end
   for _, alert in ipairs(S.al or {}) do
     if alert.car == team.c and alert.age < alert.sec then

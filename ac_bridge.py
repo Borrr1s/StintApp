@@ -20,7 +20,7 @@ SPECIAL_CAR_NAMES = {
     'PIT WALL', 'PITLANE', 'PIT WALL 2', 'REPLAY', 'REMOTE', 'ADMIN'
 }
 C = dict(T=45, N=3, stops=2, mode='auto', Smin=11, Smax=16,
-         windowMin=11, windowMax=16, pen=15, missedPen=30, pit=180, tol=5, teams='')
+         windowMin=11, windowMax=16, pen=15, missedPen=30, pit=180, tol=5, pitPen=15, pitStep=10, teams='')
 R = dict(base=0.0, t0=0.0, run=False, k=1.0, participants=0, started=False,
          lastPacket=0.0, source='waiting', localSessionStartRemaining=None,
          localPitLane=None, localPitAt=None, localRaceStarted=False,
@@ -161,6 +161,16 @@ def normalize_config(config):
     if mode not in ('auto', 'timed', 'laps'):
         raise ValueError('mode must be auto, timed, or laps')
     normalized['mode'] = mode
+    for key, default in (('pitPen', 15), ('pitStep', 10)):
+        try:
+            value = float(config.get(key, default))
+        except (TypeError, ValueError):
+            raise ValueError(f'{key} must be a number')
+        if not math.isfinite(value) or not value.is_integer() or value < 0:
+            raise ValueError(f'{key} must be a non-negative whole number')
+        normalized[key] = int(value)
+    if normalized['pitStep'] <= 0:
+        raise ValueError('pitStep must be positive')
     if normalized['T'] <= 0 or normalized['N'] <= 0 or normalized['pit'] <= 0:
         raise ValueError('race time, stint count, and pit duration must be positive')
     if normalized['stops'] < 0 or normalized['missedPen'] < 0:
@@ -197,7 +207,7 @@ def normalize_config(config):
 
 
 def replan(t, ss, keep=False):
-    """Пересчёт оставшихся стинтов: сумма «трасса + питы» = время гонки."""
+    """Recalculate remaining stints so track time + pit time = race time."""
     k = C['N'] - t['i']
     if k < 1: return
     rest = C['T'] * 60 - ss - C['pit'] * (k - 1)
@@ -420,6 +430,8 @@ def apply_local_roster(cars):
             next_at[car_id] = monotonic_now
             if team:
                 team['lap'] = entry['lap']
+                pos = entry.get('pos')
+                team['pos'] = pos if isinstance(pos, int) and not isinstance(pos, bool) and pos > 0 else None
                 if R['run'] and not in_pit and was_in_pit is not None:
                     delta = max(0.0, min(monotonic_now - previous_at.get(car_id, monotonic_now), 1.0))
                     if SESSION.get('mode') == 'laps':
@@ -477,10 +489,10 @@ def evaluate_pit_window(t, e):
     if progress > C['windowMax']:
         t['stintWindowMissed'] = True
         t['pen'] += C['missedPen']
-        unit = 'круга' if rules_mode() == 'laps' else 'минуты'
+        unit = 'laps' if rules_mode() == 'laps' else 'min'
         value = int(progress) if rules_mode() == 'laps' else round(progress, 1)
-        alert('bad', f"#{t['c']} {t['n']}: ОКНО ПИТ-СТОПА ПРОПУЩЕНО",
-              f"Стоп {t['completedStops'] + 1}/{stops}: {value} {unit}; штраф +{C['missedPen']} с",
+        alert('bad', f"#{t['c']} {t['n']}: PIT WINDOW MISSED",
+              f"Stop {t['completedStops'] + 1}/{stops}: {value} {unit}; penalty +{C['missedPen']} s",
               9, t['c'])
 
 
@@ -502,8 +514,8 @@ def pit_in(t, e):
              pitEntryProgress=progress, dd=C['pit'] - 15 + random.random() * 40)
     if entry_penalty:
         t['pen'] += entry_penalty
-        alert('bad', f"#{t['c']} {t['n']}: ШТРАФ +{C['pen']} с",
-              f"Стинт {fm(stint_time)} — допустимо {C['Smin']:g}–{C['Smax']:g} мин", 9, t['c'])
+        alert('bad', f"#{t['c']} {t['n']}: PENALTY +{C['pen']} s",
+              f"Stint {fm(stint_time)} — allowed {C['Smin']:g}–{C['Smax']:g} min", 9, t['c'])
 
 def pit_out(t, e):
     if not t['pit']: return
@@ -521,16 +533,14 @@ def pit_out(t, e):
     t['pitUndo'] = None
     x = d - C['pit']; h = f"#{t['c']} {t['n']}"
     t['pit_total'] = t.get('pit_total', 0) + max(0, d)
-    if d < C['pit'] or x > C['tol']:
-        t['pen'] += C['pen']
-        if d < C['pit']:
-            detail = f"не хватило {fm(-x)}"
-        else:
-            detail = f"превышен допуск на {fm(x - C['tol'])}"
-        alert('bad', h + f": ШТРАФ +{C['pen']} с",
-              f"Пит-ин → пит-аут {fm(d)}, {detail}", 9, t['c'])
+    if d < C['pit']:
+        short = C['pit'] - d
+        pit_penalty = math.ceil(short / C['pitStep']) * C['pitPen']
+        t['pen'] += pit_penalty
+        alert('bad', h + f": PENALTY +{pit_penalty} s",
+              f"Pit in → out {fm(d)}, {fm(short)} short of the minimum", 9, t['c'])
     else:
-        alert('ok', h + ': пит-стоп ок', fm(d), 3, t['c'])
+        alert('ok', h + ': pit stop OK', fm(d), 3, t['c'])
     if t['pitWindowQualified'] and t['completedStops'] < required_stops():
         t['completedStops'] += 1
     if rules_mode() != 'laps':
@@ -545,18 +555,18 @@ def view(t, e):
     progress = stint_progress(t, e)
     stops = required_stops()
     window_start, window_end = C['windowMin'], C['windowMax']
-    window_unit = 'круг стинта' if mode == 'laps' else 'мин стинта'
-    stop_status = f"пит-стопы {t['completedStops']}/{stops}"
+    window_unit = 'stint lap' if mode == 'laps' else 'stint min'
+    stop_status = f"pit stops {t['completedStops']}/{stops}"
     if mode == 'laps':
         elapsed = max(0, e)
         pit_time = t.get('pit_total', 0) + (max(0, e - t['ps']) if t['pit'] else 0)
-        pit_state = 'В ПИТЕ' if t['pit'] else (
-            'ОКНО ПРОПУЩЕНО' if t['stintWindowMissed'] else
-            'ПИТСТОПЫ ВЫПОЛНЕНЫ' if t['completedStops'] >= stops else
-            'ДАННЫЕ О КРУГЕ НЕДОСТУПНЫ' if progress is None else
-            'ПИТ ЕЩЁ РАНО' if progress < window_start else
-            'ОКНО ПИТ-СТОПА' if progress is not None and progress <= window_end else
-            'ШТРАФ ЗА ПРОПУСК ОКНА')
+        pit_state = 'IN PIT' if t['pit'] else (
+            'WINDOW MISSED' if t['stintWindowMissed'] else
+            'STOPS COMPLETE' if t['completedStops'] >= stops else
+            'NO LAP DATA' if progress is None else
+            'TOO EARLY TO PIT' if progress < window_start else
+            'PIT WINDOW OPEN' if progress is not None and progress <= window_end else
+            'PENALTY: WINDOW MISSED')
         return dict(c=t['c'], n=t['n'], p=t['p'], d=t['d'], pilot=t['p'][t['d']],
                     next=t['p'][(t['d'] + 1) % len(t['p'])], st=pit_state,
                     cls='pit' if t['pit'] else ('late' if t['stintWindowMissed'] else ''),
@@ -566,9 +576,9 @@ def view(t, e):
                          max(0, (window_end - progress) * (60 if mode == 'timed' else 1))
                          if progress is not None and progress <= window_end and t['completedStops'] < stops
                          else elapsed),
-                    lbl=('осталось стоять' if t['pit'] else
-                         f'до окна · {window_unit}' if progress is not None and progress < window_start else
-                         f'до штрафа · {window_unit}' if progress is not None and progress <= window_end
+                    lbl=('left to stand' if t['pit'] else
+                         f'to window · {window_unit}' if progress is not None and progress < window_start else
+                         f'to penalty · {window_unit}' if progress is not None and progress <= window_end
                          and t['completedStops'] < stops else stop_status),
                     fr=1, col=(47, 211, 107),
                     mk=None, pit=t['pit'], last=False, pen=t['pen'], i=min(t['i'] + 1, C['N']),
@@ -594,29 +604,29 @@ def view(t, e):
     window_max_seconds = window_end * 60
     if t['pit']:
         w = C['pit'] - (e - t['ps']); fr = min(1, (e - t['ps']) / C['pit'])
-        if w > 0: st, cls, big, lbl, col = 'В ПИТЕ', 'pit', w, 'осталось стоять', (255, 176, 32)
-        elif -w <= C['tol']: st, cls, big, lbl, col = 'МОЖНО ЕХАТЬ', '', 0, 'выезд разрешён', (47, 211, 107)
-        else: st, cls, big, lbl, col = 'ПЕРЕСТОЙ', 'late', w, 'сверх времени', (255, 59, 48)
+        if w > 0: st, cls, big, lbl, col = 'IN PIT', 'pit', w, 'left to stand', (255, 176, 32)
+        elif -w <= C['tol']: st, cls, big, lbl, col = 'GO GO GO', '', 0, 'release allowed', (47, 211, 107)
+        else: st, cls, big, lbl, col = 'OVER TIME', 'late', w, 'over minimum', (255, 59, 48)
     else:
         run = e - t['ss']; left = Lx - run; tot[t['d']] += run; fr = max(0, left / Lx); cls = ''
         window_elapsed = progress if progress is not None else 0
         mk = [max(0, min(1, 1 - window_min_seconds / Lx)),
               max(0, min(1, 1 - window_max_seconds / Lx))]
         if last:
-            st, big, lbl, col, fr, mk = 'ПИТСТОПЫ ВЫПОЛНЕНЫ', rem, 'до финиша', (47, 211, 107), min(1, rem / Lx), None
+            st, big, lbl, col, fr, mk = 'STOPS COMPLETE', rem, 'to finish', (47, 211, 107), min(1, rem / Lx), None
         elif t['stintWindowMissed']:
-            st, cls, big, lbl, col = 'ШТРАФ: ОКНО ПРОПУЩЕНО', 'late', C['missedPen'], 'штраф секунд', (255, 59, 48)
+            st, cls, big, lbl, col = 'PENALTY: WINDOW MISSED', 'late', C['missedPen'], 'penalty seconds', (255, 59, 48)
         elif window_elapsed < window_start:
-            st, big, lbl, col = 'ПИТ ЕЩЁ РАНО', window_min_seconds - run, 'до окна', (74, 144, 226)
+            st, big, lbl, col = 'TOO EARLY TO PIT', window_min_seconds - run, 'to window', (74, 144, 226)
         elif window_elapsed <= window_end:
-            seconds_left = max(0, window_max_seconds - run)
-            st = 'ПИТ СЕЙЧАС' if seconds_left < 60 else 'ОКНО ОТКРЫТО'
-            big, lbl = seconds_left, 'до конца окна'
+            seconds_left = max(0, Lx - run)
+            st = 'PIT NOW' if max(0, window_max_seconds - run) < 60 else 'PIT WINDOW OPEN'
+            big, lbl = seconds_left, 'to penalty (max stint)'
             col = tuple(int(v * 255) for v in colorsys.hsv_to_rgb(
-                seconds_left / max(1, window_max_seconds - window_min_seconds) / 3, .85, .9))
+                seconds_left / max(1, Lx - Ln) / 3 if Lx > Ln else 0, .85, .9))
         else:
             evaluate_pit_window(t, e)
-            st, cls, big, lbl, col = 'ШТРАФ: ОКНО ПРОПУЩЕНО', 'late', C['missedPen'], 'штраф секунд', (255, 59, 48)
+            st, cls, big, lbl, col = 'PENALTY: WINDOW MISSED', 'late', C['missedPen'], 'penalty seconds', (255, 59, 48)
     return dict(c=t['c'], n=t['n'], p=t['p'], d=t['d'], pilot=t['p'][t['d']], next=t['p'][(t['d'] + 1) % len(t['p'])],
                 st=st, cls=cls, big=big, lbl=lbl, fr=fr, col=col, mk=mk, pit=t['pit'], last=last, pen=t['pen'],
                 i=min(t['i'] + 1, N), N=N, win=[t['ss'] + window_min_seconds, t['ss'] + window_max_seconds], tgt=t['ss'] + cur, out=t['ps'] + C['pit'],
@@ -625,6 +635,30 @@ def view(t, e):
                 stintLap=progress, completedStops=t['completedStops'], requiredStops=stops,
                 window=[window_start, window_end], windowUnit=window_unit,
                 stintTime=max(0, run))
+
+def visible_teams(e):
+    """Cars shown on the board: entry list (if set) minus manually hidden cars."""
+    hidden = R.get('hidden', set())
+    entry_list = any(t.get('configured') for t in T.values())
+    out = []
+    for t in T.values():
+        key = str(t['c'])
+        if key in hidden:
+            continue
+        car = CARS.get(key, {})
+        if R['source'] == 'client':
+            ok = car.get('connected') and (t.get('configured') if entry_list
+                                          else not car.get('special'))
+        else:
+            ok = (t.get('configured') if entry_list else
+                  car.get('is_player')
+                  or not is_special_car(t.get('source_name', t.get('n', ''))))
+        if ok:
+            v = view(t, e)
+            v['pos'] = t.get('pos')
+            out.append(v)
+    return out
+
 
 def state():
     with L:
@@ -640,14 +674,9 @@ def state():
                                 and time.time() - R['localRosterAtTime'] < 5 else 0),
                     rosterRequests=R.get('localRosterRequests', 0),
                     rosterUpdates=R.get('localRosterUpdates', 0),
-                    teams=([view(t, e) for t in T.values()
-                            if (R['source'] == 'client'
-                                and CARS.get(str(t['c']), {}).get('connected')
-                                and not CARS.get(str(t['c']), {}).get('special'))
-                            or (R['source'] != 'client'
-                                and (CARS.get(str(t['c']), {}).get('is_player')
-                                     or not is_special_car(t.get('source_name', t.get('n', '')))))]
-                           if R['source'] != 'waiting' else []),
+                    teams=sorted(visible_teams(e), key=lambda v: (v['pos'] is None, v['pos'] or 0, int(v['c'])))
+                           if R['source'] != 'waiting' else [],
+                    hidden=sorted(R.get('hidden', set()), key=int),
                     al=[dict(a, age=now - a['ts']) for a in AL[-6:]], alMax=len(AL))
 
 def cmd(d):
@@ -675,6 +704,9 @@ def cmd(d):
         elif a == 'pit_in' and t: pit_in(t, el())
         elif a == 'pit_out' and t: pit_out(t, el())
         elif a == 'pen_clear' and t: t['pen'] = 0
+        elif a in ('hide', 'unhide'):
+            hidden = R.setdefault('hidden', set())
+            (hidden.add if a == 'hide' else hidden.discard)(str(d.get('c')))
         elif a == 'driver' and t: t['d'] = int(d['d']) % len(t['p'])
         elif a == 'plan' and t and t['i'] < C['N']:
             seconds = float(d['sec'])

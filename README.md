@@ -18,7 +18,7 @@ StintApp tracks stints, pit stops and penalties for every team in an Assetto Cor
 
 - **Live Pit Wall** at `http://localhost:8765/` — one card per team: current stint, time on track, time in pit lane, mandatory stops progress.
 - **Two race modes** — by time or by laps (or auto-detected from the session).
-- **Rules engine** — stint length range, pit window, mandatory stops, minimum pit-lane time and tolerance; penalties (+15 s / +30 s) are calculated automatically.
+- **Rules engine** — stint length range, pit window, mandatory stops, minimum pit-lane time (configurable short-stop penalty: +X s per Y s short; longer stops are free), entry-list filtering of organiser accounts, manual hide, leaderboard ordering; penalties (+15 s / +30 s) are calculated automatically.
 - **Data sources** — AC shared memory (local / online client) or the dedicated-server UDP plugin; the CSP Lua app `StintHUD` sends the full car roster.
 - **Broadcast-ready** — open the page from any PC on the network or add it as a browser source in OBS.
 - **Zero setup option** — portable build with its own Python, no installation needed.
@@ -68,4 +68,4 @@ More details (in Russian): [docs/DETAILS.ru.md](docs/DETAILS.ru.md).
 
 Version 3 is under active development. The timer fix for online races (time in milliseconds) was verified by tests, not yet in a real online race. Issues and feedback are welcome.
 
-Or just run `BUILD.bat` � the results appear in `dist\`.
+Or just run `BUILD.bat` � the results appear in `dist\`.
